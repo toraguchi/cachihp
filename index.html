@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="ja" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>株式会社CaCHI | 産業廃棄物プラットフォーム</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700;900&family=Montserrat:wght@400;500;600;700;800&family=Cinzel:wght@600&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Three.js (3D背景アニメーション用) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans JP"', 'sans-serif'],
+                        en: ['Montserrat', 'sans-serif'],
+                        serif: ['Cinzel', 'serif'],
+                    },
+                    colors: {
+                        brand: {
+                            primary: '#0284c7',   // メインブルー
+                            light: '#e0f2fe',     // 淡いブルー
+                            dark: '#0f172a',      // 深いネイビー
+                            text: '#1e293b',      // 基本テキスト色
+                            textMuted: '#64748b', // サブテキスト色
+                            bg: '#f8fafc',        // 全体背景
+                        }
+                    },
+                    boxShadow: {
+                        'card': '0 10px 40px -10px rgba(2, 132, 199, 0.08)',
+                        'hover': '0 20px 40px -10px rgba(2, 132, 199, 0.15)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #f8fafc;
+            color: #1e293b;
+            overflow-x: hidden;
+        }
+
+        /* SPA（単一ページ）切り替え用スタイル */
+        .page-section {
+            display: none;
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+        .page-section.is-active {
+            display: block;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 3D Canvas (トップヒーローセクション専用) */
+        #hero-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* HP向けのカードスタイル */
+        .portal-card {
+            background: #ffffff;
+            border: 1px solid rgba(226, 232, 240, 0.8);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+            transition: all 0.4s ease;
+        }
+        .portal-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.05), 0 10px 10px -5px rgba(0, 0, 0, 0.02);
+            border-color: #e0f2fe;
+        }
+
+        .img-zoom-wrapper { overflow: hidden; }
+        .img-zoom { transition: transform 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94); }
+        .group:hover .img-zoom { transform: scale(1.05); }
+
+        .section-header {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-bottom: 4rem;
+            text-align: center;
+        }
+        .section-en {
+            font-family: 'Montserrat', sans-serif;
+            font-weight: 700;
+            font-size: 2.5rem;
+            color: #e2e8f0;
+            line-height: 1;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+        .section-ja {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #0f172a;
+            margin-top: -1.2rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* スクロールアニメーション */
+        .reveal {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .reveal.active {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .link-arrow i { transition: transform 0.3s ease; }
+        .link-arrow:hover i { transform: translateX(4px); }
+
+        /* サブページのヒーローヘッダー */
+        .subpage-hero {
+            background-color: #0f172a;
+            padding-top: 160px;
+            padding-bottom: 80px;
+            position: relative;
+            overflow: hidden;
+        }
+        .subpage-hero::before {
+            content: '';
+            position: absolute;
+            top: 0; right: 0; width: 600px; height: 600px;
+            background: radial-gradient(circle, rgba(2,132,199,0.15) 0%, rgba(15,23,42,0) 70%);
+            transform: translate(30%, -30%);
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-brand-primary selection:text-white">
+
+    <!-- ==========================================
+        HEADER (グローバルナビゲーション)
+    =========================================== -->
+    <header id="header" class="fixed w-full top-0 z-50 transition-all duration-300 border-b border-transparent">
+        <div class="hidden lg:flex justify-end items-center px-6 h-8 bg-brand-dark text-white text-xs font-en tracking-wider space-x-6">
+            <a href="#/news" class="hover:text-brand-primary transition-colors">IR Information</a>
+            <a href="#" class="hover:text-brand-primary transition-colors">Global Site (EN)</a>
+        </div>
+        
+        <div class="bg-white/95 backdrop-blur-md px-6 h-20 flex items-center justify-between shadow-sm">
+            <!-- ロゴ：クリックでトップページ(#/home)へ戻る -->
+            <a href="#/home" class="flex items-center gap-3 group">
+                <div class="w-10 h-10 bg-brand-primary flex items-center justify-center rounded group-hover:bg-brand-dark transition-colors">
+                    <i data-lucide="refresh-cw" class="w-5 h-5 text-white"></i>
+                </div>
+                <span class="font-bold text-xl tracking-widest text-brand-dark font-serif">CaCHI</span>
+            </a>
+            
+            <!-- ナビゲーション（各ページへのルーティングリンク） -->
+            <nav class="hidden lg:flex gap-8 text-sm font-bold text-brand-text">
+                <a href="#/about" class="hover:text-brand-primary transition-colors">企業情報</a>
+                <a href="#/business" class="hover:text-brand-primary transition-colors">事業内容</a>
+                <a href="#/news" class="hover:text-brand-primary transition-colors">ニュース</a>
+                <a href="#/careers" class="hover:text-brand-primary transition-colors">採用情報</a>
+            </nav>
+
+            <div class="hidden sm:flex items-center gap-4">
+                <!-- お問い合わせページへのリンクに変更 -->
+                <a href="#/contact" class="px-6 py-2.5 text-sm font-bold border-2 border-brand-primary text-brand-primary hover:bg-brand-primary hover:text-white transition-colors rounded-full">
+                    お問い合わせ
+                </a>
+            </div>
+            
+            <button id="mobile-menu-btn" class="lg:hidden text-brand-dark z-50 relative">
+                <i data-lucide="menu" class="w-6 h-6"></i>
+            </button>
+        </div>
+
+        <!-- モバイルメニュー（スマホ用の全画面メニュー） -->
+        <div id="mobile-menu" class="fixed inset-0 bg-white/95 backdrop-blur-md z-40 hidden flex-col pt-24 px-6 pb-6 overflow-y-auto">
+            <nav class="flex flex-col gap-6 text-lg font-bold text-brand-text mb-10">
+                <a href="#/about" class="mobile-link hover:text-brand-primary transition-colors">企業情報</a>
+                <a href="#/business" class="mobile-link hover:text-brand-primary transition-colors">事業内容</a>
+                <a href="#/news" class="mobile-link hover:text-brand-primary transition-colors">ニュース</a>
+                <a href="#/careers" class="mobile-link hover:text-brand-primary transition-colors">採用情報</a>
+            </nav>
+            <a href="#/contact" class="mobile-link w-full text-center px-6 py-4 text-base font-bold bg-brand-primary text-white rounded-full">
+                お問い合わせ
+            </a>
+        </div>
+    </header>
+
+    <main id="app-main">
+        
+        <!-- ==========================================
+            1. HOME PAGE (トップページ)
+        =========================================== -->
+        <div id="page-home" class="page-section is-active">
+            <!-- HERO SECTION -->
+            <section class="relative h-screen min-h-[600px] flex items-center bg-brand-dark overflow-hidden mt-8 lg:mt-0">
+                <canvas id="hero-canvas"></canvas>
+                <div class="absolute inset-0 bg-gradient-to-r from-brand-dark/90 via-brand-dark/60 to-transparent z-0"></div>
+
+                <div class="max-w-7xl mx-auto px-6 relative z-10 w-full mt-20">
+                    <div class="reveal active max-w-3xl">
+                        <div class="inline-flex items-center gap-2 px-3 py-1 bg-white/10 backdrop-blur border border-white/20 text-white rounded-full text-xs font-bold font-en tracking-widest mb-6">
+                            <span class="w-2 h-2 rounded-full bg-brand-primary animate-pulse"></span>
+                            CORPORATE SITE
+                        </div>
+                        
+                        <h1 class="text-4xl md:text-5xl lg:text-7xl font-bold text-white leading-tight tracking-tight mb-8">
+                            今以上の<br>
+                            <span class="text-brand-primary">更なる価値</span>を<br>
+                            創出する。
+                        </h1>
+                        
+                        <p class="text-lg text-slate-300 leading-relaxed mb-10 max-w-xl">
+                            私たちは産業廃棄物プラットフォームを通じて、<br>
+                            取引先、世の中、そして関わるすべての人に新たな価値を提供します。
+                        </p>
+
+                        <div class="flex items-center gap-6">
+                            <!-- 企業情報ページ(#/about)へ飛ぶリンク -->
+                            <a href="#/about" class="link-arrow text-white font-bold text-sm uppercase tracking-wider flex items-center gap-2 border-b border-brand-primary pb-1 hover:text-brand-primary transition-colors">
+                                Discover More <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="absolute bottom-0 left-0 w-full bg-white/10 backdrop-blur-md border-t border-white/20 z-10 hidden md:block">
+                    <div class="max-w-7xl mx-auto px-6 h-14 flex items-center gap-6">
+                        <span class="text-white text-xs font-bold bg-brand-primary px-2 py-1 rounded">NEWS</span>
+                        <a href="#/news" class="text-white text-sm hover:underline cursor-pointer truncate">
+                            <span class="font-en text-slate-300 mr-3">2026.05.21</span>公式コーポレートサイトを全面リニューアルいたしました。
+                        </a>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ABOUT (トップ用抜粋) -->
+            <section class="py-24 bg-white relative">
+                <div class="max-w-7xl mx-auto px-6">
+                    <div class="section-header reveal">
+                        <h2 class="section-en">About Us</h2>
+                        <h3 class="section-ja">企業理念</h3>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
+                        <div class="order-2 lg:order-1 reveal">
+                            <h4 class="text-2xl md:text-3xl font-bold text-brand-dark mb-6 leading-tight">
+                                今以上の更なる価値を創出し、<br>共に未来を築く。
+                            </h4>
+                            <p class="text-brand-textMuted leading-relaxed mb-8 text-sm md:text-base">
+                                株式会社CaCHIは、「今以上の更なる価値を創出する」ことをミッションに掲げています。産業廃棄物の処理という、社会インフラを根底から支える極めて重要な領域において、独自のネットワークとスキームを駆使してこれまでにない架け橋となります。<br><br>
+                                取引先様、社会全体、そして当社のメンバーなど、事業に携わるすべての人々に確かな「価値」を提供し続けることで、持続可能で豊かな未来の実現に貢献します。
+                            </p>
+                            <a href="#/about" class="link-arrow inline-flex items-center px-6 py-3 bg-brand-bg border border-slate-200 text-brand-dark font-bold text-sm rounded-full hover:bg-white hover:border-brand-primary hover:text-brand-primary transition-all">
+                                トップメッセージ・理念について詳しく <i data-lucide="arrow-right" class="w-4 h-4 ml-2"></i>
+                            </a>
+                        </div>
+                        <div class="order-1 lg:order-2 img-zoom-wrapper rounded-3xl overflow-hidden shadow-card reveal" style="transition-delay: 0.1s;">
+                            <img src="https://images.unsplash.com/photo-1497366216548-37526070297c?q=80&w=2069&auto=format&fit=crop" alt="洗練されたオフィス" class="object-cover w-full h-[400px] img-zoom">
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- BUSINESS (トップ用抜粋) -->
+            <section class="py-24 bg-brand-bg relative border-y border-slate-200">
+                <div class="max-w-7xl mx-auto px-6">
+                    <div class="section-header reveal">
+                        <h2 class="section-en">Business</h2>
+                        <h3 class="section-ja">事業領域</h3>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-12">
+                        <a href="#/business" class="portal-card rounded-[2rem] p-8 md:p-10 group reveal flex flex-col h-full cursor-pointer block">
+                            <div class="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center mb-6 overflow-hidden shadow-sm border border-slate-200">
+                                <!-- 建設現場の安定した画像URLに変更 -->
+                                <img src="https://images.unsplash.com/photo-1503387762-592deb58ef4e?q=80&w=200&auto=format&fit=crop" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" alt="排出事業者（建設現場）">
+                            </div>
+                            <h4 class="text-xl font-bold text-brand-dark mb-4">排出事業者様向けプラットフォーム</h4>
+                            <p class="text-brand-textMuted text-sm leading-relaxed mb-8 flex-grow">
+                                「いつでも、どこでも、安く」処分可能な環境を提供。CaCHIが複数の事業者を束ね、処理場の非稼働リソースを活用することでボリュームディスカウントを実現します。
+                            </p>
+                            <div class="link-arrow text-brand-primary font-bold text-sm flex items-center mt-auto">
+                                詳しく見る <i data-lucide="arrow-right" class="w-4 h-4 ml-2"></i>
+                            </div>
+                        </a>
+                        <a href="#/business" class="portal-card rounded-[2rem] p-8 md:p-10 group reveal flex flex-col h-full cursor-pointer block" style="transition-delay: 0.1s;">
+                            <div class="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center mb-6 overflow-hidden shadow-sm border border-slate-200">
+                                <!-- リサイクル施設の安定した画像URLに変更 -->
+                                <img src="https://images.unsplash.com/photo-1605600659908-0ef719419d41?q=80&w=200&auto=format&fit=crop" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" alt="中間処理場（リサイクル施設）">
+                            </div>
+                            <h4 class="text-xl font-bold text-brand-dark mb-4">中間処理場様向けプラットフォーム</h4>
+                            <p class="text-brand-textMuted text-sm leading-relaxed mb-8 flex-grow">
+                                空いているリソースを最大限に活用。CaCHIが窓口として対応することで、現場のリソースは変えずに収益の最大化を図れます。
+                            </p>
+                            <div class="link-arrow text-brand-primary font-bold text-sm flex items-center mt-auto">
+                                詳しく見る <i data-lucide="arrow-right" class="w-4 h-4 ml-2"></i>
+                            </div>
+                        </a>
+                    </div>
+                </div>
+            </section>
+
+            <!-- CAREERS (トップ用抜粋) -->
+            <section class="py-24 bg-white px-6">
+                <div class="max-w-7xl mx-auto reveal">
+                    <div class="relative rounded-[2rem] overflow-hidden bg-brand-dark flex flex-col md:flex-row items-center justify-between p-10 md:p-16">
+                        <div class="absolute inset-0 z-0 opacity-40 mix-blend-overlay">
+                            <img src="https://images.unsplash.com/photo-1522071820081-009f0129c71c?q=80&w=2070&auto=format&fit=crop" alt="チーム" class="object-cover w-full h-full grayscale">
+                        </div>
+                        <div class="relative z-10 mb-8 md:mb-0">
+                            <span class="text-brand-primary font-en font-bold tracking-[0.2em] text-xs mb-2 block uppercase">Careers</span>
+                            <h3 class="text-2xl md:text-4xl font-bold text-white mb-4">共に、今以上の更なる価値を創る。</h3>
+                            <p class="text-slate-300 text-sm">業界をアップデートする仲間を、各ポジションで募集しています。</p>
+                        </div>
+                        <div class="relative z-10 w-full md:w-auto">
+                            <a href="#/careers" class="inline-flex items-center justify-center px-8 py-4 rounded-full font-bold bg-white text-brand-dark hover:bg-brand-primary hover:text-white transition-all w-full text-sm">
+                                採用情報を見る <i data-lucide="arrow-right" class="w-4 h-4 ml-2"></i>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+        <!-- End of Home Page -->
+
+
+        <!-- ==========================================
+            2. ABOUT PAGE (企業情報)
+        =========================================== -->
+        <div id="page-about" class="page-section">
+            <div class="subpage-hero">
+                <div class="max-w-7xl mx-auto px-6 relative z-10">
+                    <h1 class="text-4xl md:text-6xl font-bold text-white tracking-tight mb-4">About Us</h1>
+                    <p class="text-brand-primary font-bold tracking-widest text-sm uppercase">企業情報</p>
+                </div>
+            </div>
+            
+            <section class="py-24 bg-white">
+                <div class="max-w-4xl mx-auto px-6">
+                    <div class="text-center mb-16 reveal">
+                        <span class="text-brand-primary font-en font-bold tracking-widest text-xs mb-2 block uppercase">Mission & Vision</span>
+                        <h2 class="text-3xl md:text-4xl font-bold text-brand-dark mb-6">今以上の更なる価値を創出する。</h2>
+                        <p class="text-brand-textMuted leading-relaxed text-left md:text-center">
+                            株式会社CaCHIは、現状に満足することなく、常に「今以上」を追求するプロフェッショナル集団です。<br>
+                            私たちが目指すのは、単なる仲介やマッチングではありません。<br>
+                            取引先企業の発展、世の中の環境課題の解決、そしてメンバーの自己実現。<br>
+                            事業に関わるすべての人々に、確かな「価値」を提供し続けることが私たちの使命です。
+                        </p>
+                    </div>
+
+                    <div class="portal-card rounded-2xl p-8 md:p-12 reveal">
+                        <h3 class="text-2xl font-bold text-brand-dark mb-8 border-b border-slate-100 pb-4">会社概要</h3>
+                        <dl class="space-y-6 text-sm">
+                            <div class="flex flex-col md:flex-row md:items-center border-b border-slate-50 pb-4">
+                                <dt class="w-48 text-brand-textMuted font-bold mb-2 md:mb-0">会社名</dt>
+                                <dd class="flex-1 font-bold text-brand-text">株式会社CaCHI（カチ）</dd>
+                            </div>
+                            <div class="flex flex-col md:flex-row md:items-center border-b border-slate-50 pb-4">
+                                <dt class="w-48 text-brand-textMuted font-bold mb-2 md:mb-0">設立</dt>
+                                <dd class="flex-1 text-brand-text">2025年11月</dd>
+                            </div>
+                            <div class="flex flex-col md:flex-row md:items-center border-b border-slate-50 pb-4">
+                                <dt class="w-48 text-brand-textMuted font-bold mb-2 md:mb-0">代表取締役</dt>
+                                <dd class="flex-1 text-brand-text">虎口 大地</dd>
+                            </div>
+                            <div class="flex flex-col md:flex-row border-b border-slate-50 pb-4">
+                                <dt class="w-48 text-brand-textMuted font-bold mb-2 md:mb-0 pt-1">所在地</dt>
+                                <dd class="flex-1 text-brand-text leading-relaxed">
+                                    〒134-0083<br>東京都江戸川区中葛西7-9-23
+                                </dd>
+                            </div>
+                            <div class="flex flex-col md:flex-row md:items-center pb-2">
+                                <dt class="w-48 text-brand-textMuted font-bold mb-2 md:mb-0">事業内容</dt>
+                                <dd class="flex-1 text-brand-text">産業廃棄物マッチングプラットフォームの開発・運営、環境コンサルティング</dd>
+                            </div>
+                        </dl>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+
+        <!-- ==========================================
+            3. BUSINESS PAGE (事業内容)
+        =========================================== -->
+        <div id="page-business" class="page-section">
+            <div class="subpage-hero">
+                <div class="max-w-7xl mx-auto px-6 relative z-10">
+                    <h1 class="text-4xl md:text-6xl font-bold text-white tracking-tight mb-4">Business</h1>
+                    <p class="text-brand-primary font-bold tracking-widest text-sm uppercase">事業内容</p>
+                </div>
+            </div>
+
+            <section class="py-24 bg-brand-bg">
+                <div class="max-w-7xl mx-auto px-6">
+                    <div class="text-center mb-20 reveal">
+                        <h2 class="text-3xl md:text-4xl font-bold text-brand-dark mb-6">産業廃棄物プラットフォーム</h2>
+                        <p class="text-brand-textMuted max-w-2xl mx-auto leading-relaxed">
+                            双方の企業が抱える課題を本質から解決するプラットフォーム。<br>排出事業者様にはコスト削減を、処理場様にはリソースの最大化をもたらし、Win-Winのネットワークを構築します。
+                        </p>
+                    </div>
+
+                    <!-- 排出事業者向け -->
+                    <div class="portal-card rounded-[2.5rem] p-8 md:p-12 mb-16 reveal flex flex-col lg:flex-row gap-12 items-center">
+                        <div class="w-full lg:w-1/2">
+                            <div class="inline-flex items-center gap-2 px-4 py-1.5 bg-brand-light text-brand-darker rounded-full text-xs font-bold mb-6 font-en uppercase">
+                                For Emitters
+                            </div>
+                            <h3 class="text-2xl font-bold text-brand-dark mb-4">排出事業者様向けメリット</h3>
+                            <p class="text-brand-textMuted mb-6 leading-relaxed">
+                                「いつでも、どこでも、安く」処分できる環境を提供します。CaCHIが複数の排出事業者様を取りまとめ、中間処理場の非稼働リソースを効率的に活用することで、単独では難しいボリュームディスカウントを実現します。
+                            </p>
+                            <ul class="space-y-4 text-sm font-bold text-brand-text">
+                                <li class="flex items-center gap-3"><i data-lucide="check-circle-2" class="w-5 h-5 text-brand-primary"></i> いつでもどこでも安く処分可能</li>
+                                <li class="flex items-center gap-3"><i data-lucide="check-circle-2" class="w-5 h-5 text-brand-primary"></i> 複数企業の取りまとめによるボリュームディスカウント</li>
+                                <li class="flex items-center gap-3"><i data-lucide="check-circle-2" class="w-5 h-5 text-brand-primary"></i> 処理手配や窓口業務のワンストップ化</li>
+                            </ul>
+                        </div>
+                        <div class="w-full lg:w-1/2 h-64 md:h-80 bg-slate-100 rounded-2xl overflow-hidden relative shadow-inner">
+                            <img src="https://images.unsplash.com/photo-1503387762-592deb58ef4e?q=80&w=2071&auto=format&fit=crop" class="w-full h-full object-cover" alt="排出事業の現場（建設現場）">
+                        </div>
+                    </div>
+
+                    <!-- 処理場向け -->
+                    <div class="portal-card rounded-[2.5rem] p-8 md:p-12 reveal flex flex-col lg:flex-row-reverse gap-12 items-center">
+                        <div class="w-full lg:w-1/2">
+                            <div class="inline-flex items-center gap-2 px-4 py-1.5 bg-slate-800 text-white rounded-full text-xs font-bold mb-6 font-en uppercase">
+                                For Processors
+                            </div>
+                            <h3 class="text-2xl font-bold text-brand-dark mb-4">中間処理場様向けメリット</h3>
+                            <p class="text-brand-textMuted mb-6 leading-relaxed">
+                                空いているリソースを最大限に活かすためのサポートを行います。案件の調整や窓口業務をすべてCaCHIが対応することで、貴社の人員やリソースは変えずに収益の最大化を図ることが可能です。
+                            </p>
+                            <ul class="space-y-4 text-sm font-bold text-brand-text">
+                                <li class="flex items-center gap-3"><i data-lucide="check-circle-2" class="w-5 h-5 text-slate-800"></i> 空きリソースの有効活用と収益最大化</li>
+                                <li class="flex items-center gap-3"><i data-lucide="check-circle-2" class="w-5 h-5 text-slate-800"></i> 窓口業務の代行による現場の負担軽減</li>
+                                <li class="flex items-center gap-3"><i data-lucide="check-circle-2" class="w-5 h-5 text-slate-800"></i> 現在の体制を変えずに安定した案件獲得</li>
+                            </ul>
+                        </div>
+                        <div class="w-full lg:w-1/2 h-64 md:h-80 bg-slate-100 rounded-2xl overflow-hidden relative shadow-inner">
+                            <img src="https://images.unsplash.com/photo-1605600659908-0ef719419d41?q=80&w=2070&auto=format&fit=crop" class="w-full h-full object-cover" alt="中間処理場（リサイクル施設）">
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+
+        <!-- ==========================================
+            5. NEWS PAGE (ニュース)
+        =========================================== -->
+        <div id="page-news" class="page-section">
+            <div class="subpage-hero">
+                <div class="max-w-7xl mx-auto px-6 relative z-10">
+                    <h1 class="text-4xl md:text-6xl font-bold text-white tracking-tight mb-4">News & Topics</h1>
+                    <p class="text-brand-primary font-bold tracking-widest text-sm uppercase">最新情報</p>
+                </div>
+            </div>
+            <section class="py-24 bg-brand-bg">
+                <div class="max-w-4xl mx-auto px-6 reveal">
+                    <ul class="portal-card rounded-2xl overflow-hidden divide-y divide-slate-100 bg-white">
+                        <li class="p-6 hover:bg-slate-50 transition-colors cursor-pointer">
+                            <div class="flex items-center gap-4 mb-2">
+                                <span class="font-en text-xs font-bold text-brand-textMuted">2026.05.21</span>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-brand-primary text-white">お知らせ</span>
+                            </div>
+                            <h4 class="text-brand-text font-bold">公式コーポレートサイトを全面リニューアルいたしました。</h4>
+                        </li>
+                    </ul>
+                </div>
+            </section>
+        </div>
+
+
+        <!-- ==========================================
+            6. CAREERS PAGE (採用情報)
+        =========================================== -->
+        <div id="page-careers" class="page-section">
+            <div class="subpage-hero">
+                <div class="max-w-7xl mx-auto px-6 relative z-10">
+                    <h1 class="text-4xl md:text-6xl font-bold text-white tracking-tight mb-4">Careers</h1>
+                    <p class="text-brand-primary font-bold tracking-widest text-sm uppercase">採用情報</p>
+                </div>
+            </div>
+            <section class="py-24 bg-white">
+                <div class="max-w-4xl mx-auto px-6 text-center reveal">
+                    <h2 class="text-3xl font-bold text-brand-dark mb-6">「メンバーへの価値提供」を約束する。</h2>
+                    <p class="text-brand-textMuted leading-relaxed mb-10">
+                        CaCHIのミッションは、お客様や社会への貢献だけでなく、「働くメンバーへの価値提供」も含まれています。<br>
+                        フラットな組織文化、挑戦を称賛する評価制度、そして自分自身の成長が社会課題の解決に直結する手応え。<br>
+                        業界の常識を共にアップデートしていく仲間をお待ちしています。
+                    </p>
+                    <a href="#" class="inline-flex items-center justify-center px-10 py-4 rounded-full font-bold bg-brand-dark text-white hover:bg-brand-primary transition-all text-sm shadow-md">
+                        エントリー・募集職種一覧 <i data-lucide="external-link" class="w-4 h-4 ml-2"></i>
+                    </a>
+                </div>
+            </section>
+        </div>
+
+        <!-- ==========================================
+            7. CONTACT PAGE (お問い合わせ) - 新規追加
+        =========================================== -->
+        <div id="page-contact" class="page-section">
+            <div class="subpage-hero">
+                <div class="max-w-7xl mx-auto px-6 relative z-10">
+                    <h1 class="text-4xl md:text-6xl font-bold text-white tracking-tight mb-4">Contact Us</h1>
+                    <p class="text-brand-primary font-bold tracking-widest text-sm uppercase">お問い合わせ</p>
+                </div>
+            </div>
+            <section class="py-24 bg-brand-bg">
+                <div class="max-w-4xl mx-auto px-6 reveal">
+                    <div class="portal-card rounded-2xl p-8 md:p-12">
+                        <h2 class="text-2xl font-bold text-brand-dark mb-6 border-b border-slate-100 pb-4">お問い合わせフォーム</h2>
+                        <p class="text-brand-textMuted text-sm mb-8">
+                            当社のサービスに関するご質問、導入のご相談などは、以下のフォームよりお気軽にお問い合わせください。<br>
+                            担当者より通常3営業日以内にご返信いたします。
+                        </p>
+                        <form class="space-y-6">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                                <div>
+                                    <label class="block text-xs font-bold text-brand-textMuted mb-2">会社名・組織名 <span class="text-red-500">*</span></label>
+                                    <input type="text" class="w-full bg-white border border-slate-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-brand-primary transition-colors" placeholder="株式会社CaCHI" required>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-brand-textMuted mb-2">ご担当者名 <span class="text-red-500">*</span></label>
+                                    <input type="text" class="w-full bg-white border border-slate-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-brand-primary transition-colors" placeholder="価値 太郎" required>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-brand-textMuted mb-2">メールアドレス <span class="text-red-500">*</span></label>
+                                <input type="email" class="w-full bg-white border border-slate-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-brand-primary transition-colors" placeholder="mail@example.com" required>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-brand-textMuted mb-2">お問い合わせ種別 <span class="text-red-500">*</span></label>
+                                <select class="w-full bg-white border border-slate-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-brand-primary transition-colors" required>
+                                    <option value="">選択してください</option>
+                                    <option value="emitter">排出事業者様向けサービスについて</option>
+                                    <option value="processor">中間処理場様向けサービスについて</option>
+                                    <option value="other">その他のお問い合わせ</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-brand-textMuted mb-2">お問い合わせ内容 <span class="text-red-500">*</span></label>
+                                <textarea rows="5" class="w-full bg-white border border-slate-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-brand-primary transition-colors resize-none" placeholder="詳細をご記入ください" required></textarea>
+                            </div>
+                            <div class="text-center pt-4">
+                                <button type="button" class="inline-flex items-center justify-center px-10 py-4 rounded-full font-bold bg-brand-primary text-white hover:bg-brand-dark transition-all text-sm shadow-md">
+                                    入力内容を送信する
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+    </main>
+
+    <!-- ==========================================
+        FOOTER (全ページ共通)
+    =========================================== -->
+    <footer id="contact" class="bg-brand-dark text-slate-300 pt-20 pb-8 border-t-4 border-brand-primary">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 mb-16">
+                <!-- 企業情報エリア -->
+                <div class="lg:col-span-2">
+                    <a href="#/home" class="flex items-center gap-3 mb-6">
+                        <div class="w-8 h-8 rounded bg-brand-primary flex items-center justify-center">
+                            <i data-lucide="refresh-cw" class="w-4 h-4 text-white"></i>
+                        </div>
+                        <span class="font-bold text-lg tracking-widest text-white font-en">CaCHI</span>
+                    </a>
+                    <p class="text-sm text-slate-400 mb-6 leading-relaxed max-w-sm">
+                        株式会社CaCHI<br>
+                        〒134-0083<br>
+                        東京都江戸川区中葛西7-9-23<br>
+                    </p>
+                    <a href="#/contact" class="inline-flex items-center justify-center px-6 py-2.5 rounded border border-slate-600 text-white font-bold text-xs hover:bg-brand-primary hover:border-brand-primary transition-colors">
+                        お問い合わせフォームを開く
+                    </a>
+                </div>
+
+                <!-- リンク列 -->
+                <div>
+                    <h4 class="text-white font-bold text-sm mb-4">企業情報</h4>
+                    <ul class="space-y-3 text-sm text-slate-400">
+                        <li><a href="#/about" class="hover:text-brand-primary transition-colors">トップメッセージ・会社概要</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="text-white font-bold text-sm mb-4">事業内容</h4>
+                    <ul class="space-y-3 text-sm text-slate-400">
+                        <li><a href="#/business" class="hover:text-brand-primary transition-colors">産廃プラットフォーム</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="text-white font-bold text-sm mb-4">その他</h4>
+                    <ul class="space-y-3 text-sm text-slate-400">
+                        <li><a href="#/news" class="hover:text-brand-primary transition-colors">ニュースリリース</a></li>
+                        <li><a href="#/careers" class="hover:text-brand-primary transition-colors">採用情報</a></li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- コピーライト -->
+            <div class="border-t border-slate-800 pt-8 flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-slate-500">
+                <p class="font-en">&copy; 2026 CaCHI Co., Ltd. All rights reserved.</p>
+                <div class="flex gap-4">
+                    <a href="#" class="hover:text-white transition-colors">Privacy Policy</a>
+                    <a href="#" class="hover:text-white transition-colors">Terms of Use</a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ==========================================
+        SCRIPTS
+    =========================================== -->
+    <script>
+        // 1. Lucide アイコン初期化
+        lucide.createIcons();
+
+        // スマホ用モバイルメニューの開閉ロジック
+        const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+        const mobileMenu = document.getElementById('mobile-menu');
+        const mobileLinks = document.querySelectorAll('.mobile-link');
+        let isMenuOpen = false;
+
+        function toggleMenu() {
+            isMenuOpen = !isMenuOpen;
+            if (isMenuOpen) {
+                mobileMenu.classList.remove('hidden');
+                mobileMenu.classList.add('flex');
+                mobileMenuBtn.innerHTML = '<i data-lucide="x" class="w-6 h-6"></i>'; // 閉じるアイコンに変更
+            } else {
+                mobileMenu.classList.add('hidden');
+                mobileMenu.classList.remove('flex');
+                mobileMenuBtn.innerHTML = '<i data-lucide="menu" class="w-6 h-6"></i>'; // メニューアイコンに戻す
+            }
+            lucide.createIcons();
+        }
+
+        mobileMenuBtn.addEventListener('click', toggleMenu);
+        mobileLinks.forEach(link => {
+            link.addEventListener('click', () => {
+                if(isMenuOpen) toggleMenu(); // リンククリック時にメニューを閉じる
+            });
+        });
+
+        // 2. ヘッダーの背景色変更（スクロール時）
+        const header = document.getElementById('header');
+        window.addEventListener('scroll', () => {
+            if (window.scrollY > 50) {
+                header.classList.add('shadow-sm');
+            } else {
+                header.classList.remove('shadow-sm');
+            }
+        });
+
+        // 3. アニメーション (Reveal)
+        function reveal() {
+            var reveals = document.querySelectorAll(".reveal");
+            for (var i = 0; i < reveals.length; i++) {
+                var windowHeight = window.innerHeight;
+                var elementTop = reveals[i].getBoundingClientRect().top;
+                var elementVisible = 50;
+                if (elementTop < windowHeight - elementVisible) {
+                    reveals[i].classList.add("active");
+                }
+            }
+        }
+        window.addEventListener("scroll", reveal);
+
+        // 4. SPA風 ルーティング処理 (ページ切り替え)
+        function handleRoute() {
+            let hash = window.location.hash;
+            
+            // #contactなど、ページ遷移用ハッシュ（#/〜）でない場合は無視（ページ内スクロールに任せる）
+            if (hash && !hash.startsWith('#/')) {
+                return;
+            }
+
+            // ハッシュがない、または #/home の場合はトップを表示
+            hash = hash || '#/home';
+            const pageId = 'page-' + hash.replace('#/', '');
+            
+            // 全ページを非表示
+            document.querySelectorAll('.page-section').forEach(el => {
+                el.classList.remove('is-active');
+            });
+            
+            // 対象ページを表示（存在しない場合はHomeへフォールバック）
+            const targetPage = document.getElementById(pageId);
+            if (targetPage) {
+                targetPage.classList.add('is-active');
+            } else {
+                document.getElementById('page-home').classList.add('is-active');
+            }
+            
+            // ページ遷移時は一番上へスクロール
+            window.scrollTo(0, 0);
+            
+            // Revealアニメーションを再計算
+            setTimeout(reveal, 100);
+        }
+
+        // ハッシュが変更された時と、初回読み込み時にルーティングを実行
+        window.addEventListener('hashchange', handleRoute);
+        window.addEventListener('load', handleRoute);
+
+        // 5. Three.js 背景アニメーション（トップヒーロー用）
+        const initThreeJS = () => {
+            const canvas = document.getElementById('hero-canvas');
+            if(!canvas) return;
+
+            const scene = new THREE.Scene();
+            const heroSection = canvas.parentElement;
+            
+            // もし初回ロード時にHome以外が開かれた場合、clientHeightが0になるのを防ぐ
+            let width = heroSection.clientWidth || window.innerWidth;
+            let height = heroSection.clientHeight || 600;
+
+            const camera = new THREE.PerspectiveCamera(75, width / height, 0.1, 1000);
+            const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
+            
+            renderer.setSize(width, height);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+            const particleCount = 200; 
+            const particles = new THREE.BufferGeometry();
+            const posArray = new Float32Array(particleCount * 3);
+            
+            for(let i = 0; i < particleCount * 3; i++) {
+                posArray[i] = (Math.random() - 0.5) * 50;
+            }
+            
+            particles.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+            
+            const pMaterial = new THREE.PointsMaterial({
+                size: 0.15,
+                color: '#0284c7', // brand.primary
+                transparent: true,
+                opacity: 0.8,
+            });
+            
+            const particlesMesh = new THREE.Points(particles, pMaterial);
+            scene.add(particlesMesh);
+
+            const lineMaterial = new THREE.LineBasicMaterial({
+                color: '#0284c7',
+                transparent: true,
+                opacity: 0.15
+            });
+            
+            const indices = [];
+            for(let i=0; i<particleCount; i++){
+                for(let j=i+1; j<particleCount; j++){
+                    if(Math.random() > 0.98){
+                        indices.push(i, j);
+                    }
+                }
+            }
+            particles.setIndex(indices);
+            const linesMesh = new THREE.LineSegments(particles, lineMaterial);
+            scene.add(linesMesh);
+
+            camera.position.z = 20;
+
+            let mouseX = 0; let mouseY = 0;
+            document.body.addEventListener('mousemove', (event) => {
+                // 画面全体からの比率でパララックス（Canvas非表示時もエラーにならないように）
+                mouseX = (event.clientX / window.innerWidth) - 0.5;
+                mouseY = (event.clientY / window.innerHeight) - 0.5;
+            });
+
+            let clock = new THREE.Clock();
+
+            function animate() {
+                requestAnimationFrame(animate);
+
+                // もしHomeページが非表示(display:none)なら描画をスキップして軽くする
+                if (document.getElementById('page-home').classList.contains('is-active') === false) {
+                    return; 
+                }
+
+                const elapsedTime = clock.getElapsedTime();
+
+                particlesMesh.rotation.y = elapsedTime * 0.05;
+                particlesMesh.rotation.x = elapsedTime * 0.02;
+                linesMesh.rotation.y = elapsedTime * 0.05;
+                linesMesh.rotation.x = elapsedTime * 0.02;
+
+                camera.position.x += (mouseX * 10 - camera.position.x) * 0.05;
+                camera.position.y += (-mouseY * 10 - camera.position.y) * 0.05;
+                camera.lookAt(scene.position);
+
+                const positions = particlesMesh.geometry.attributes.position.array;
+                for(let i = 0; i < particleCount; i++) {
+                    const i3 = i * 3;
+                    const x = positions[i3];
+                    const z = positions[i3 + 2];
+                    positions[i3 + 1] += Math.sin(elapsedTime * 1.0 + x + z) * 0.005;
+                }
+                particlesMesh.geometry.attributes.position.needsUpdate = true;
+
+                renderer.render(scene, camera);
+            }
+            animate();
+
+            window.addEventListener('resize', () => {
+                if (document.getElementById('page-home').classList.contains('is-active')) {
+                    width = heroSection.clientWidth;
+                    height = heroSection.clientHeight;
+                    camera.aspect = width / height;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(width, height);
+                }
+            });
+        };
+
+        document.addEventListener("DOMContentLoaded", initThreeJS);
+
+    </script>
+</body>
+</html>
